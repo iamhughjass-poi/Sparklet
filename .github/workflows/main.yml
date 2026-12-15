@@ -1,51 +1,102 @@
-# ======================== Build To Pages ========================
-# Take the Unity project in a repo and build it to WebGL 
-# Then, deploy it to github pages
-#
-# By: https://github.com/bwc9876
-# ================================================================
-
+# Build a Unity project and publish its WebGL player through GitHub Pages.
+# Original template: https://github.com/bwc9876 (MIT)
 name: Build To Pages
 
 on:
   push:
-    branches: [ main ] # Run when we push to the main branch
-    paths-ignore: # Don't run if only these files were changed, as they don't pertain to how the game runs
-      #- ".github/**"
-      - "*.md"
-      - ".gitignore"
-      - ".gitattributes"
-      - ".env"
-      - "images/**"
-  #workflow_dispatch: # Uncomment to allow for manual runnning
+    branches: [main]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/main.yml'
+      - '.github/scripts/**'
+      - '.gitattributes'
+  workflow_dispatch:
+
+# Don't publish an outdated build after a newer run.
+concurrency:
+  group: unity-webgl-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-
-  Build:
+  build:
+    name: Build Unity WebGL
     runs-on: ubuntu-latest
-
+    timeout-minutes: 90
     steps:
-      - name: Checkout ⬇️ # Grab our repo
-        uses: actions/checkout@v2
-      #Hye guys
-      - name: Cache Library 📝 # We cache the library folder so that way it takes less time to run in subsequent builds
-        uses: actions/cache@v5
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+          persist-credentials: false
+
+      - name: Check project and detect Unity version
+        id: project
+        run: bash .github/scripts/check-project.sh
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
         with:
           path: Library
-          key: Library
-          restore-keys: Library
+          key: Library-${{ runner.os }}-WebGL-${{ steps.project.outputs.version }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-${{ runner.os }}-WebGL-${{ steps.project.outputs.version }}-
 
-      - name: Build To WebGL 🛠️ # Use the Unity Builder action to build to WebGL
-        uses: game-ci/unity-builder@v2
+      # 4.8.2 includes the shared-memory fix for Unity 6.6+.
+      - name: Build To WebGL
+        uses: game-ci/unity-builder@v4.8.2
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }} # You'll have to set this up on your own (https://game.ci/docs/github/activation)
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         with:
           targetPlatform: WebGL
-          unityVersion: 6000.3.21f1 # Replace with your unity version (find it in ProjectSettings/ProjectVersion.txt)
-          #allowDirtyBuild: true # Uncomment if you want to force the build
+          unityVersion: auto
+          versioning: None
+          buildName: WebGL
+          buildsPath: build
+          # Optional for Unity 6 projects using a custom Web build profile:
+          # buildProfile: 'Assets/Settings/Build Profiles/Web.asset'
 
-      - name: Deploy To Pages 🚀 # Deploy the build to GitHub pages
-        uses: JamesIves/github-pages-deploy-action@4.1.5
+      - name: Validate WebGL output for GitHub Pages
+        run: bash .github/scripts/check-build.sh build/WebGL/WebGL
+
+      - name: Upload downloadable WebGL build
+        uses: actions/upload-artifact@v4
         with:
-          branch: gh-pages 
-          folder: build/WebGL/WebGL
+          name: Unity-WebGL
+          path: build/WebGL/WebGL
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/WebGL/WebGL
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
