@@ -11,7 +11,7 @@ on:
   push:
     branches: [ main ] # Run when we push to the main branch
     paths-ignore: # Don't run if only these files were changed, as they don't pertain to how the game runs
-      - ".github/**"
+      #- ".github/**"
       - "*.md"
       - ".gitignore"
       - ".gitattributes"
