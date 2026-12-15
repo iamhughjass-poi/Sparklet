@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v2
       
       - name: Cache Library 📝 # We cache the library folder so that way it takes less time to run in subsequent builds
-        uses: actions/cache@v2
+        uses: actions/cache@v3
         with:
           path: Library
           key: Library
