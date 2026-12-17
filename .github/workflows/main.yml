@@ -63,7 +63,10 @@ jobs:
           buildsPath: build
           # Optional for Unity 6 projects using a custom Web build profile:
           # buildProfile: 'Assets/Settings/Build Profiles/Web.asset'
-
+          
+      - name: Fix build permissions
+        run: sudo chown -R "$(id -u):$(id -g)" build/WebGL/WebGL
+        
       - name: Validate WebGL output for GitHub Pages
         run: bash .github/scripts/check-build.sh build/WebGL/WebGL
 
