@@ -1,19 +1,24 @@
 using UnityEngine;
+using System.Collections;
 
 public class EnergyBehavior : MonoBehaviour
 {
     private int quadrant;
     public GameObject spark;
+    private float hoverY;
    
     void Start()
     {
+        GetComponent<ParticleSystem>().Play();
         calculatePosition();
+        hoverY = transform.position.y;
     }
 
     // Update is called once per frame
     void Update()
     {
-        
+        float rehoverY = hoverY + Mathf.Sin(Time.time * 1.5f) / 7;
+        transform.position = new Vector2(transform.position.x, rehoverY);
     }
 
     void calculatePosition()
@@ -37,6 +42,7 @@ public class EnergyBehavior : MonoBehaviour
         {
             transform.position = new Vector2(Random.Range(1,4) * -1, Random.Range(1,4) * -1);
         }
+
     }
 
     public void spawnNewSpark()
