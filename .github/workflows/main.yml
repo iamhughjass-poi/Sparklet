@@ -15,6 +15,7 @@ on:
   workflow_dispatch:
 
 # Don't publish an outdated build after a newer run.
+#okay i won't
 concurrency:
   group: unity-webgl-${{ github.ref }}
   cancel-in-progress: true
